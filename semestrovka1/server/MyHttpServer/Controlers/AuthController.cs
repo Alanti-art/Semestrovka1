@@ -2,14 +2,17 @@ using ConsoleApp;
 using MiniHttpServer.ORM;
 using MyHttpServer;
 using MyHttpServer.Controlers.frameworks;
-using MyHttpServer.Controlers.frameworks.Аttributes;
 using MyHttpServer.Controlers.frameworks.HttpResponses;
+using MyHttpServer.Controlers.frameworks.Аttributes;
 using System;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
+using System.Threading;
+
 
 namespace CustomHttpServer.Controllers
 {
@@ -17,7 +20,10 @@ namespace CustomHttpServer.Controllers
     public class AuthController : ControllerBase
     {
         private static readonly IHtmlTemplateRenderer Renderer = new HtmlTemplateRenderer();
-
+        private const int SaltSize = 16; 
+        private const int KeySize = 32;  
+        private const int Iterations = 100_000;
+        private static readonly HashAlgorithmName Algorithm = HashAlgorithmName.SHA256;
         private static string ConnectionString
         {
             get
@@ -48,7 +54,7 @@ namespace CustomHttpServer.Controllers
             foreach (var u in users)
             {
                 if (string.Equals(u.Login, login, StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(u.Password, password, StringComparison.Ordinal))
+                    Verify(password, u.Password))
                 {
                     user = u;
                     break;
@@ -58,10 +64,41 @@ namespace CustomHttpServer.Controllers
 
             if (user == null)
             {
-                return RenderLoginPage(
-                    hasError: true,
-                    errorMessage: "Неверный логин или пароль",
-                    login: login ?? string.Empty);
+                //return RenderLoginPage(
+                //    hasError: true,
+                //    errorMessage: "Неверный логин или пароль",
+                //    login: login ?? string.Empty);
+
+
+                string hashedPassword = Hash(password);
+
+               
+                
+                orm.InsertAsync<User>("Users", new User { Login = login, Password = hashedPassword }).Wait();
+
+                var updatedUsers = orm.GetAllAsync<User>("Users").Result;
+
+                foreach (var u in updatedUsers)
+                {
+                    if (string.Equals(u.Login, login, StringComparison.OrdinalIgnoreCase))
+                    {
+                        user = u;
+                        break;
+                    }
+                }
+
+
+            }
+            else
+            {
+               
+                if (!Verify(password, user.Password))
+                {
+                    return RenderLoginPage(
+                        hasError: true,
+                        errorMessage: "Неверный пароль",
+                        login: login ?? string.Empty);
+                }
             }
 
             string sessionId = SessionService.CreateSession(user.Id);
@@ -105,10 +142,8 @@ namespace CustomHttpServer.Controllers
             return Html("");
         }
 
-        private IHttpResponseTypeResult RenderLoginPage(
-           bool hasError = false,
-           string errorMessage = "",
-           string login = "")
+        private IHttpResponseTypeResult RenderLoginPage(bool hasError = false, string errorMessage = "",
+         string login = "")
         {
             string html = Renderer.RenderFromFile(
                 Path.Combine(AppContext.BaseDirectory, "static", "login.html"),
@@ -122,7 +157,29 @@ namespace CustomHttpServer.Controllers
             return Html(html);
         }
 
+        public static string Hash(string password)
+        {
+            byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
+            byte[] hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, Algorithm, KeySize);
 
+            return $"{Convert.ToBase64String(salt)}.{Convert.ToBase64String(hash)}";
+        }
+        public static bool Verify(string password, string storedHash)
+        {
+            string[] parts = storedHash.Split('.');
+            if (parts.Length != 2)
+            {
+                return false;
+            }
+
+            byte[] salt = Convert.FromBase64String(parts[0]);
+            byte[] expectedHash = Convert.FromBase64String(parts[1]);
+
+            byte[] actualHash = Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, Algorithm, KeySize);
+
+                
+            return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
+        }
 
     }
 }
