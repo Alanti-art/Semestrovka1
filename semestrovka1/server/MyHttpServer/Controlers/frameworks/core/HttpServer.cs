@@ -1,5 +1,5 @@
-using MyHttpServer.Controlers.frameworks.Authentication;
-using MyHttpServer.Controlers.frameworks.Handlers;
+using MyHttpServer.frameworks.Authentication;
+using MyHttpServer.frameworks.Handlers;
 using MyHttpServer.Services.Authentication;
 using System;
 using System.IO;
@@ -8,7 +8,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 
-namespace MyHttpServer.Controlers.frameworks.core
+namespace MyHttpServer.frameworks.core
 {
      public class HttpServer
     {
@@ -35,7 +35,7 @@ namespace MyHttpServer.Controlers.frameworks.core
 
         }
 
-        public static void whileServer(string c)
+        public static void whileServer()
         {
             if (!File.Exists("settings.json"))
             {
@@ -46,24 +46,34 @@ namespace MyHttpServer.Controlers.frameworks.core
                 return;
             }
 
-            if (c == "start")
+            string c;
+            while (true)
             {
-                HttpServer server = new HttpServer();
-                server.ServerStart();
-
-                Console.WriteLine("Чтобы закончить работу сервера введите: exit");
-
-                while (true)
+                c = Console.ReadLine()?.Trim().ToLower();
+                if (c == "start")
                 {
-                    string? cmd = Console.ReadLine()?.Trim().ToLower();
-                    if (cmd == "exit")
+                    HttpServer server = new HttpServer();
+                    server.ServerStart();
+
+                    Console.WriteLine("Чтобы закончить работу сервера введите: exit");
+
+                    while (true)
                     {
-                        server.ServerStop();
-                        return;
+                        string? cmd = Console.ReadLine()?.Trim().ToLower();
+                        if (cmd == "exit")
+                        {
+                            server.ServerStop();
+                            return;
+                        }
+                        Console.WriteLine("Неизвестная команда");
                     }
+                }
+                else
+                {
                     Console.WriteLine("Неизвестная команда");
                 }
             }
+            
         }
 
         public void ServerStart()
@@ -90,6 +100,12 @@ namespace MyHttpServer.Controlers.frameworks.core
                 {
                     Console.WriteLine("Сервер завершил работу");
                     return;
+                }
+
+                catch (Exception ex)            
+                {
+                    Console.WriteLine(ex);
+                    continue;
                 }
 
                 try { await ProcessRequestAsync(context); }
