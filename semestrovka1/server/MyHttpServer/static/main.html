@@ -353,11 +353,16 @@
                 <h2 class="block-title">Комментарии</h2>
 
                 <form class="comment-form" method="post" action="/comment/add">
+
+
                     <label for="name">Имя</label>
                     <input id="name" name="name" type="text" required maxlength="50" placeholder="Как к вам обращаться?">
+                    <div id="nameError" style="color: red;"></div>
 
                     <label for="text">Текст сообщения</label>
                     <textarea id="text" name="text" required maxlength="1000" placeholder="Напишите что-нибудь..."></textarea>
+                    <div id="textError" style="color: red;"></div>
+
 
                     <label for="rating">Оценка (1–5)</label>
                     <select id="rating" name="rating">
@@ -398,6 +403,83 @@
             <a href="#top">Наверх ↑</a>
         </div>
     </div>
+
+    <script>
+      
+        var form = document.querySelector(".comment-form");
+
+
+        var nameInput = document.getElementById("name");
+        var textInput = document.getElementById("text");
+        var nameError = document.getElementById("nameError");
+        var textError = document.getElementById("textError");
+
+
+
+        var nameRe = /^[A-Za-zА-Яа-яЁё0-9 _-]{2,50}$/;
+
+        var textRe = /^[\s\S]{3,1000}$/;
+
+
+
+
+        function checkName()
+        {
+            var value = nameInput.value.trim();
+
+            if (nameRe.test(value))
+            {
+                nameError.textContent = "";
+                nameInput.style.borderColor = "green";
+                return true;
+            }
+            else
+            {
+                nameError.textContent = "Имя: 2–50 символов, без спецсимволов";
+                nameInput.style.borderColor = "red";
+                return false;
+            }
+        }
+
+
+
+        function checkText()
+        {
+            var value = textInput.value.trim();
+
+            if (textRe.test(value))
+            {
+                textError.textContent = "";
+                textInput.style.borderColor = "green";
+                return true;
+            }
+            else
+            {
+                textError.textContent = "Текст: от 3 до 1000 символов";
+                textInput.style.borderColor = "red";
+                return false;
+            }
+        }
+
+
+
+        function onSubmit(event)
+        {
+            checkName();
+            checkText();
+
+            
+        }
+
+
+
+        nameInput.addEventListener("input", checkName);
+
+        textInput.addEventListener("input", checkText);
+
+        form.addEventListener("submit", onSubmit);
+
+    </script>
 
 </body>
 </html>
